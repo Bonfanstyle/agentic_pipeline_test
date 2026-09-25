@@ -13,6 +13,7 @@ class CandidateResult(TypedDict, total=False):
     test_peak_memory_mb: float
     review_issues: list[str]
     process_metrics: dict  # how much the scaffolding (fallbacks, repairs, imposed commands) had to do
+    static_analysis: dict  # evals.static.run_static_analysis result (informational, never blocks)
     acceptance: dict  # result of evals.acceptance.run_acceptance (score, per-criterion outcomes)
     dev_seconds: float
     test_seconds: float

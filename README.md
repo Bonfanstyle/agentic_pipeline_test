@@ -15,6 +15,11 @@ LangGraph) :
    sans modele). Par defaut il est **informatif** (score affiche a la revue, rien n'est bloque) :
    relis et corrige le fichier de scenarios, puis `ACCEPTANCE_MODE=enforce` pour renvoyer en dev
    les candidats qui ne les valident pas tous.
+   A la revue, chaque candidat affiche aussi des **metriques de processus** (fichiers ecrits par
+   fallback texte, reparations, imports corriges automatiquement, commandes imposees : ce que
+   l'echafaudage a du faire a la place du modele) et une **analyse statique informative** (ruff et
+   bandit pour Python, `npm audit` pour Node ; un outil absent est signale « indisponible », jamais
+   compte comme propre). Aucune des deux ne bloque un candidat.
 3. **Retry automatique** — si les tests d'un modele echouent, il est automatiquement renvoye en
    dev avec le detail des erreurs (jusqu'a `MAX_AUTO_RETRIES` fois), sans intervention humaine.
 4. **Revue humaine** — une fois les tests passes (ou les retries automatiques epuises), un

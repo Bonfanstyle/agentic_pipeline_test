@@ -36,6 +36,7 @@ from pipeline.config import (
 )
 from pipeline.evals.acceptance import load_or_generate_scenarios, run_acceptance
 from pipeline.evals.deploy import check_service_health
+from pipeline.evals.static import run_static_analysis
 from pipeline.state import CandidateResult, PipelineState
 from pipeline.tools import list_workspace_files, make_workspace_tools
 
@@ -784,6 +785,12 @@ def dev_test_node(state: PipelineState) -> dict:
         candidates[model] = _run_one_candidate(
             model, state["project_name"], state["requirements_summary"], feedback, state.get("acceptance_scenarios")
         )
+        # Static analysis only on a candidate that won't be retried automatically (it passed, or
+        # has no retries left): a retry wipes the workspace, and npm audit needs the network.
+        result = candidates[model]
+        if result.get("test_passed") or retry_counts.get(model, 0) >= MAX_AUTO_RETRIES:
+            stack = result.get("plan", {}).get("stack", "")
+            result["static_analysis"] = run_static_analysis(Path(result["workspace_dir"]), _detect_ecosystem(stack))
 
     return {"candidates": candidates, "candidates_feedback": None, "retry_counts": retry_counts}
 
@@ -818,6 +825,7 @@ def candidates_review_node(state: PipelineState) -> dict:
                 "review_issues": result.get("review_issues", []),
                 "acceptance": result.get("acceptance"),
                 "process_metrics": result.get("process_metrics"),
+                "static_analysis": result.get("static_analysis"),
                 "files": list_workspace_files(Path(result["workspace_dir"])),
             }
         )

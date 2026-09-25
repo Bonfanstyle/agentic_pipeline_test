@@ -4,3 +4,5 @@ langchain-ollama>=0.2.0
 python-dotenv>=1.0.1
 rich>=13.9.0
 psutil>=6.0.0
+ruff>=0.6.0
+bandit>=1.7.0

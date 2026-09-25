@@ -86,6 +86,15 @@ def _print_candidates(payload: dict) -> list[str]:
                 f"\n  imports corriges automatiquement: {m['imports_autofixed']} | manifeste genere: {yes_no(m['manifest_generated'])}"
                 f" | commande d'install imposee: {yes_no(m['install_command_imposed'])} | commande de test imposee: {yes_no(m['test_command_imposed'])}"
             )
+        static = c.get("static_analysis")
+        if static and static["tools"]:
+            marks = {"ok": "[green]OK[/]", "issues": "[yellow]a verifier[/]", "unavailable": "[dim]indisponible[/]"}
+            body += "\n\n[bold]Analyse statique (informative):[/]"
+            for t in static["tools"]:
+                count = f" ({t['issues']})" if t["issues"] else ""
+                body += f"\n  {marks[t['status']]} {t['name']}{count}"
+                if t["detail"]:
+                    body += f"\n      [dim]{t['detail']}[/]"
         body += "\n\n[bold]Fichiers:[/]\n" + "\n".join(f"  - {f}" for f in c["files"])
         console.print(Panel(body, title=f"[cyan]{c['model']}[/]"))
 
