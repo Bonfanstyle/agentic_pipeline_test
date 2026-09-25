@@ -1,0 +1,499 @@
+[
+  {
+    "id": "C1",
+    "criterion": "Creer un auteur puis un livre reference a cet auteur fonctionne, et `GET /books/{id}` renvoie bien le nom de l'auteur associe.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "J.K. Rowling"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_id": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Harry Potter",
+          "auteurId": "{{author_id}}"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "book_id": "id|_id"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/books/{{book_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_body_contains": [
+          "J.K. Rowling"
+        ],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C2",
+    "criterion": "Creer un livre avec un auteurId inexistant renvoie 400.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Intrusion",
+          "auteurId": 999999
+        },
+        "expect_status": [
+          400
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C3",
+    "criterion": "La pagination de `GET /books` limite bien le nombre de resultats retournes selon `limit`.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "Doe"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_id": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Book1",
+          "auteurId": "{{author_id}}"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Book2",
+          "auteurId": "{{author_id}}"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/books",
+        "query": {
+          "limit": 1
+        },
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": 1,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/books",
+        "query": {
+          "limit": 2
+        },
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": 2,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C4",
+    "criterion": "Le filtre `author` sur `GET /books` ne renvoie que les livres de l'auteur specifie.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "Auteur A"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_a": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "Auteur B"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_b": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Livre de A",
+          "auteurId": "{{author_a}}"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "book_a": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Livre de B",
+          "auteurId": "{{author_b}}"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "book_b": "id|_id"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/books",
+        "query": {
+          "author": "{{author_a}}"
+        },
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": {
+          "where": {
+            "id": "{{book_a}}"
+          },
+          "contains": {}
+        },
+        "expect_no_list_item": {
+          "id": "{{book_b}}"
+        },
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C5",
+    "criterion": "Mettre a jour `disponible` a `false` sur un livre le fait apparaitre comme indisponible dans `GET /books/{id}`.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "Doe",
+          "nationalite": "USA"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_id": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Book Title",
+          "auteurId": "{{author_id}}",
+          "disponible": true
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "book_id": "id|_id"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/books/{{book_id}}",
+        "query": {},
+        "body": {
+          "disponible": false
+        },
+        "expect_status": [
+          200,
+          204
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/books/{{book_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": {
+          "disponible": false
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C6",
+    "criterion": "Supprimer un livre le fait disparaitre de `GET /books` et renvoie 404 ensuite sur son id.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/authors",
+        "query": {},
+        "body": {
+          "nom": "Doe"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "author_id": "id|_id"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/books",
+        "query": {},
+        "body": {
+          "titre": "Book1",
+          "auteurId": "{{author_id}}",
+          "disponible": true
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "book_id": "id|_id"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/books/{{book_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200,
+          204
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/books/{{book_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          404
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/books",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_body_contains": [],
+        "expect_list_item": null,
+        "expect_no_list_item": {
+          "id": "{{book_id}}"
+        },
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C7",
+    "criterion": "`GET /health` repond 200.",
+    "steps": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  }
+]

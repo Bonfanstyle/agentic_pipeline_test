@@ -28,6 +28,7 @@ from pipeline.agents import run_llm_json
 from pipeline.config import ACCEPTANCE_MODEL, ACCEPTANCE_STARTUP_SECONDS
 
 MAX_CRITERIA = 12
+MAX_LINT_RETRIES = 2
 HTTP_TIMEOUT_SECONDS = 10
 _ALLOWED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
@@ -44,6 +45,9 @@ class Step(BaseModel):
     body: dict | list | None = None
     expect_status: list[int] = Field(min_length=1)
     expect_json: dict | None = None  # subset match against the response body
+    # Texts that must appear somewhere in the raw response - for when the spec requires a piece
+    # of information but doesn't fix the name of the field carrying it.
+    expect_body_contains: list[str] = Field(default_factory=list)
     expect_list_item: ListItemExpect | None = None
     expect_no_list_item: dict | None = None  # no item of the returned list matches this
     expect_list_max_length: int | None = None
@@ -132,6 +136,8 @@ charges l'impose (ex: 404, 400).
 - Pour reutiliser un identifiant renvoye par l'API, utilise save {"nom_variable": "chemin"} puis \
 {{nom_variable}} dans les etapes suivantes (path, query, body, attentes). Le chemin peut proposer des \
 alternatives ("id|_id") et des sous-champs ("author.id").
+- expect_body_contains (liste de textes) verifie que ces textes apparaissent dans la reponse brute: \
+utile quand le cahier des charges exige une information sans fixer le nom du champ qui la porte.
 - expect_json verifie qu'un sous-ensemble de champs de la reponse a ces valeurs. expect_list_item \
 verifie que la reponse (une liste, ou un objet contenant une liste) a un element ayant les champs \
 "where" et, s'il y en a, ceux de "contains". expect_no_list_item verifie qu'aucun element ne \
@@ -217,22 +223,31 @@ def generate_scenarios(spec_text: str, requirements_summary: str) -> list[dict]:
     for index, criterion in enumerate(criteria[:MAX_CRITERIA], start=1):
         entry = {"id": f"C{index}", "criterion": criterion, "steps": [], "skipped": None}
         try:
-            data = run_llm_json(
-                ACCEPTANCE_MODEL,
-                ACCEPTANCE_SYSTEM_PROMPT,
-                f"Cahier des charges:\n{spec_text}\n\nCritere d'acceptation a traduire:\n{criterion}",
-                schema=AcceptanceScenario,
-            )
-            entry["steps"] = data["steps"]
-            if not entry["steps"]:
-                entry["skipped"] = "non verifiable par des requetes HTTP"
-            elif (problem := lint_steps(entry["steps"])) is not None:
-                entry["steps"] = []
-                entry["skipped"] = f"scenario genere incoherent, ecarte ({problem})"
+            entry["steps"], entry["skipped"] = _scenario_for_criterion(spec_text, criterion)
         except Exception as exc:
             entry["skipped"] = f"generation du scenario impossible ({str(exc)[:150]})"
         scenarios.append(entry)
     return scenarios
+
+
+def _scenario_for_criterion(spec_text: str, criterion: str) -> tuple[list[dict], str | None]:
+    """Returns (steps, skipped_reason). A scenario the lint rejects is not thrown away right
+    away: the model is told what is wrong with it and gets another go (a usable scenario is worth
+    more than a documented gap), up to MAX_LINT_RETRIES times."""
+    user_message = f"Cahier des charges:\n{spec_text}\n\nCritere d'acceptation a traduire:\n{criterion}"
+    problem = None
+    for _attempt in range(MAX_LINT_RETRIES + 1):
+        steps = run_llm_json(ACCEPTANCE_MODEL, ACCEPTANCE_SYSTEM_PROMPT, user_message, schema=AcceptanceScenario)["steps"]
+        if not steps:
+            return [], "non verifiable par des requetes HTTP"
+        problem = lint_steps(steps)
+        if problem is None:
+            return steps, None
+        user_message += (
+            f"\n\nTa reponse precedente etait incoherente ({problem}). "
+            "Corrige ce probleme et reponds avec le JSON complet corrige."
+        )
+    return [], f"scenario genere incoherent apres {MAX_LINT_RETRIES + 1} tentatives, ecarte ({problem})"
 
 
 def scenarios_path_for(spec_path: str) -> Path:
@@ -356,6 +371,10 @@ def _run_step(base_url: str, step: Step, variables: dict) -> str | None:
 
     if step.expect_json is not None and not _subset(_render(step.expect_json, variables), parsed):
         return f"{label}: la reponse ne contient pas {_render(step.expect_json, variables)} (reponse: {_snippet(raw)})"
+
+    missing = [text for text in _render(step.expect_body_contains, variables) if str(text) not in raw]
+    if missing:
+        return f"{label}: la reponse ne contient pas {missing} (reponse: {_snippet(raw)})"
 
     needs_list = step.expect_list_item or step.expect_no_list_item is not None or step.expect_list_max_length is not None
     if needs_list:
