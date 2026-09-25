@@ -429,7 +429,14 @@ def _format_written_context(written_files: list[tuple[str, str]]) -> str:
 
 
 def _write_file_with_fallback(
-    model: str, tools: dict, workspace_dir: Path, stack: str, path: str, purpose: str, context: str = ""
+    model: str,
+    tools: dict,
+    workspace_dir: Path,
+    stack: str,
+    path: str,
+    purpose: str,
+    context: str = "",
+    metrics: dict | None = None,
 ) -> tuple[bool, str]:
     """Write one file. Prefers a real write_file tool call; if the model can't manage a valid
     call for this specific file after retries (observed repeatedly for JSON manifests like
@@ -445,6 +452,7 @@ def _write_file_with_fallback(
         f"Cree le fichier {path} maintenant.",
     )
     if ok and (workspace_dir / path).exists():
+        _count(metrics, "files_written")
         return True, "OK"
 
     content = run_llm_text(
@@ -454,19 +462,37 @@ def _write_file_with_fallback(
     if content:
         tools["write_file"].invoke({"relative_path": path, "content": content})
         if (workspace_dir / path).exists():
+            _count(metrics, "files_written")
+            _count(metrics, "text_fallbacks")
             return True, "OK (fallback texte brut)"
+    _count(metrics, "write_failures")
     return False, "ECHEC (tool call et fallback texte ont tous les deux echoue)"
 
 
-def _check_and_repair_file(model: str, tools: dict, workspace_dir: Path, path: str, max_attempts: int = 2) -> tuple[bool, bool, list[str]]:
+def _count(metrics: dict | None, key: str, amount: int = 1) -> None:
+    if metrics is not None:
+        metrics[key] = metrics.get(key, 0) + amount
+
+
+def _check_and_repair_file(
+    model: str, tools: dict, workspace_dir: Path, path: str, max_attempts: int = 2, metrics: dict | None = None
+) -> tuple[bool, bool, list[str]]:
     """Run the deterministic syntax check right after a file is written, and if it fails, ask the
     model to fix that exact error immediately - cheaper and more targeted than waiting for the
     full test command to fail and burning an entire dev+test retry cycle on a typo.
-    Returns (ok, repair_was_needed, remaining_issues)."""
+    Returns (ok, repair_was_needed, remaining_issues). `metrics` records how much of the result
+    is the scaffolding's doing rather than the model's."""
+    target = workspace_dir / path
+    before = target.read_text(encoding="utf-8", errors="replace") if target.exists() else None
     issues = _run_deterministic_checks(workspace_dir, path)
+    if before is not None and target.exists() and target.read_text(encoding="utf-8", errors="replace") != before:
+        _count(metrics, "imports_autofixed")  # the only thing the checks rewrite is import paths
     repair_needed = bool(issues)
+    if repair_needed:
+        _count(metrics, "files_needing_repair")
     attempts = 0
     while issues and attempts < max_attempts:
+        _count(metrics, "repair_attempts")
         current_content = tools["read_file"].invoke({"relative_path": path})
         run_single_tool_step(
             model,
@@ -476,6 +502,8 @@ def _check_and_repair_file(model: str, tools: dict, workspace_dir: Path, path: s
         )
         issues = _run_deterministic_checks(workspace_dir, path)
         attempts += 1
+    if issues:
+        _count(metrics, "repairs_unresolved")
     return not issues, repair_needed, issues
 
 
@@ -529,7 +557,15 @@ def _run_one_candidate(
     shutil.rmtree(workspace_dir, ignore_errors=True)
     tools = make_workspace_tools(workspace_dir)
 
-    result: CandidateResult = {"model": model, "workspace_dir": str(workspace_dir)}
+    # Filled in as the run goes (same dict, so it survives a crash midway): how much of this
+    # candidate's output needed the scaffolding's help - a model that only gets there through
+    # fallbacks, repairs and imposed commands is not the same as one that got there unaided.
+    metrics: dict = {
+        "files_written": 0, "text_fallbacks": 0, "write_failures": 0, "files_needing_repair": 0,
+        "repair_attempts": 0, "repairs_unresolved": 0, "imports_autofixed": 0, "manifest_generated": False,
+        "install_command_imposed": False, "test_command_imposed": False,
+    }
+    result: CandidateResult = {"model": model, "workspace_dir": str(workspace_dir), "process_metrics": metrics}
     t0 = time.monotonic()
     try:
         # --- 1. Plan: one non-agentic call, no tools, just JSON out. ---
@@ -547,6 +583,7 @@ def _run_one_candidate(
         # command anyway, so use it deterministically and keep the plan record consistent with it.
         deterministic_install = _ECOSYSTEM_COMMANDS.get(ecosystem, {}).get("install")
         if deterministic_install:
+            metrics["install_command_imposed"] = original_install_command.strip() != deterministic_install
             plan["install_command"] = deterministic_install
         result["plan"] = plan
 
@@ -570,6 +607,7 @@ def _run_one_candidate(
                     content = _generate_requirements_txt(packages)
                 tools["write_file"].invoke({"relative_path": manifest_entry["path"], "content": content})
                 files = [f for f in files if f is not manifest_entry]
+                metrics["manifest_generated"] = True
                 dev_tool_calls += 1
                 dev_log.append(f"- write {manifest_entry['path']}: OK (genere deterministement, deps: {packages})")
 
@@ -581,10 +619,10 @@ def _run_one_candidate(
         for f in _order_files_entry_point_last(files):
             path = f.get("path")
             context = _format_written_context(written_context)
-            ok, status = _write_file_with_fallback(model, tools, workspace_dir, stack, path, f.get("purpose", ""), context)
+            ok, status = _write_file_with_fallback(model, tools, workspace_dir, stack, path, f.get("purpose", ""), context, metrics)
             if ok:
                 dev_tool_calls += 1
-                repaired_ok, repair_needed, remaining_issues = _check_and_repair_file(model, tools, workspace_dir, path)
+                repaired_ok, repair_needed, remaining_issues = _check_and_repair_file(model, tools, workspace_dir, path, metrics=metrics)
                 if not repaired_ok:
                     status = f"{status}, mais erreur de syntaxe persistante: {'; '.join(remaining_issues)}"
                 elif repair_needed:
@@ -625,6 +663,7 @@ def _run_one_candidate(
         test_plan = run_llm_json(model, PLAN_TEST_SYSTEM_PROMPT, test_plan_input, schema=TestPlan)
         test_files = test_plan.get("test_files", [])
         test_command = _ECOSYSTEM_COMMANDS.get(ecosystem, {}).get("test") or test_plan.get("test_command")
+        metrics["test_command_imposed"] = (test_plan.get("test_command") or "").strip() != (test_command or "")
 
         test_tool_calls = 0
         test_log = [f"Fichiers de test prevus: {[t.get('path') for t in test_files]}", f"Commande de test: {test_command}"]
@@ -632,10 +671,10 @@ def _run_one_candidate(
         for t in test_files:
             path = t.get("path")
             context = _format_written_context(written_context)
-            ok, status = _write_file_with_fallback(model, tools, workspace_dir, stack, path, t.get("purpose", ""), context)
+            ok, status = _write_file_with_fallback(model, tools, workspace_dir, stack, path, t.get("purpose", ""), context, metrics)
             if ok:
                 test_tool_calls += 1
-                repaired_ok, repair_needed, remaining_issues = _check_and_repair_file(model, tools, workspace_dir, path)
+                repaired_ok, repair_needed, remaining_issues = _check_and_repair_file(model, tools, workspace_dir, path, metrics=metrics)
                 if not repaired_ok:
                     status = f"{status}, mais erreur de syntaxe persistante: {'; '.join(remaining_issues)}"
                 elif repair_needed:
@@ -778,6 +817,7 @@ def candidates_review_node(state: PipelineState) -> dict:
                 "test_summary": result.get("test_summary", ""),
                 "review_issues": result.get("review_issues", []),
                 "acceptance": result.get("acceptance"),
+                "process_metrics": result.get("process_metrics"),
                 "files": list_workspace_files(Path(result["workspace_dir"])),
             }
         )

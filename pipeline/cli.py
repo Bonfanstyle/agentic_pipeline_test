@@ -76,6 +76,16 @@ def _print_candidates(payload: dict) -> list[str]:
                 body += f"\n  {marks[s['passed']]} {s['criterion']}"
                 if s["detail"]:
                     body += f"\n      [dim]{s['detail']}[/]"
+        m = c.get("process_metrics")
+        if m:
+            yes_no = lambda flag: "oui" if flag else "non"
+            body += (
+                "\n\n[bold]Processus (aide de l'echafaudage):[/]"
+                f"\n  fichiers ecrits: {m['files_written']} (dont {m['text_fallbacks']} par fallback texte, {m['write_failures']} echec(s))"
+                f"\n  reparations: {m['files_needing_repair']} fichier(s), {m['repair_attempts']} tentative(s), {m['repairs_unresolved']} non resolue(s)"
+                f"\n  imports corriges automatiquement: {m['imports_autofixed']} | manifeste genere: {yes_no(m['manifest_generated'])}"
+                f" | commande d'install imposee: {yes_no(m['install_command_imposed'])} | commande de test imposee: {yes_no(m['test_command_imposed'])}"
+            )
         body += "\n\n[bold]Fichiers:[/]\n" + "\n".join(f"  - {f}" for f in c["files"])
         console.print(Panel(body, title=f"[cyan]{c['model']}[/]"))
 
