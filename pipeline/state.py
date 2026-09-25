@@ -16,6 +16,7 @@ class CandidateResult(TypedDict, total=False):
     dev_seconds: float
     test_seconds: float
     error: Optional[str]
+    failure_kind: str  # "review" | "acceptance" when `error` comes from that gate; absent = technical
 
 
 class PipelineState(TypedDict, total=False):

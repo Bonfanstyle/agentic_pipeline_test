@@ -511,6 +511,7 @@ def _apply_acceptance_gate(
         report = f"criteres d'acceptation non valides ({acceptance['passed']}/{acceptance['total']}):\n" + "\n".join(lines)
         result["test_passed"] = False
         result["error"] = report
+        result["failure_kind"] = "acceptance"
         result["test_summary"] += "\n\n--- Criteres d'acceptation (echec) ---\n" + "\n".join(lines)
 
 
@@ -695,6 +696,7 @@ def _run_one_candidate(
             if syntax_issues or not review.get("passed", True):
                 result["test_passed"] = False
                 result["error"] = "revue de code: " + "; ".join(review_issues[:5])
+                result["failure_kind"] = "review"
                 result["test_summary"] += "\n\n--- Revue de code (echec) ---\n" + "\n".join(f"- {i}" for i in review_issues)
 
         # --- 7. Acceptance gate: see _apply_acceptance_gate. ---
@@ -706,8 +708,16 @@ def _run_one_candidate(
 
 
 def _feedback_from_failure(result: CandidateResult) -> str:
-    if result.get("error"):
-        return f"Une erreur technique est survenue lors de la tentative precedente:\n{result['error']}\nCorrige la cause et reessaie."
+    error = result.get("error")
+    if error and result.get("failure_kind") == "review":
+        return f"La revue de code de la tentative precedente a detecte des problemes. Corrige-les precisement:\n{error}"
+    if error and result.get("failure_kind") == "acceptance":
+        return (
+            "Le service de la tentative precedente, lance pour de vrai, ne satisfait pas ces criteres "
+            f"d'acceptation du cahier des charges. Corrige l'implementation pour qu'ils passent:\n{error}"
+        )
+    if error:
+        return f"Une erreur technique est survenue lors de la tentative precedente:\n{error}\nCorrige la cause et reessaie."
     return f"Les tests ont echoue lors de la tentative precedente. Corrige precisement ces problemes:\n\n{result.get('test_summary', '')}"
 
 
