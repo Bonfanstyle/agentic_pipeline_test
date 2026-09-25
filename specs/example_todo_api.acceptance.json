@@ -1,0 +1,364 @@
+[
+  {
+    "id": "C1",
+    "criterion": "On peut creer une tache puis la retrouver via `GET /tasks/{id}`.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "body": {
+          "title": "test",
+          "description": "test"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": {
+          "done": false
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "note_id": "id|_id"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": {
+          "title": "test",
+          "description": "test"
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C2",
+    "criterion": "Mettre a jour `done` a `true` sur une tache la fait apparaitre comme terminee dans `GET /tasks`.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "body": {
+          "title": "test",
+          "done": false
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": {
+          "done": false
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "note_id": "id|_id"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": {
+          "done": true
+        },
+        "expect_status": [
+          200,
+          204
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_list_item": {
+          "where": {
+            "id": "{{note_id}}"
+          },
+          "contains": {
+            "done": true
+          }
+        },
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": {
+          "done": true
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C3",
+    "criterion": "Supprimer une tache la fait disparaitre de `GET /tasks` et renvoie 404 ensuite sur son id.",
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "body": {
+          "title": "test",
+          "description": "test"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": {
+          "done": false
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "note_id": "id|_id"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": {
+          "title": "test",
+          "description": "test"
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_list_item": {
+          "where": {
+            "id": "{{note_id}}"
+          },
+          "contains": {
+            "done": false
+          }
+        },
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "DELETE",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200,
+          204
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/{{note_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          404
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": {
+          "id": "{{note_id}}"
+        },
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/999999",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          404
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C4",
+    "criterion": "`GET /health` repond 200.",
+    "steps": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ],
+    "skipped": null
+  },
+  {
+    "id": "C5",
+    "criterion": "(ajoute a la main, tire de 'titre obligatoire') Creer une tache sans titre est refuse avec une erreur client.",
+    "skipped": null,
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "body": {
+          "description": "sans titre"
+        },
+        "expect_status": [
+          400,
+          422
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ]
+  },
+  {
+    "id": "C6",
+    "criterion": "(ajoute a la main) Mettre a jour le titre et la description d'une tache via PATCH est pris en compte.",
+    "skipped": null,
+    "steps": [
+      {
+        "method": "POST",
+        "path": "/tasks",
+        "query": {},
+        "body": {
+          "title": "avant",
+          "description": "avant"
+        },
+        "expect_status": [
+          200,
+          201
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {
+          "task_id": "id|_id"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/tasks/{{task_id}}",
+        "query": {},
+        "body": {
+          "title": "apres",
+          "description": "apres"
+        },
+        "expect_status": [
+          200,
+          204
+        ],
+        "expect_json": null,
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      },
+      {
+        "method": "GET",
+        "path": "/tasks/{{task_id}}",
+        "query": {},
+        "body": null,
+        "expect_status": [
+          200
+        ],
+        "expect_json": {
+          "title": "apres",
+          "description": "apres"
+        },
+        "expect_list_item": null,
+        "expect_no_list_item": null,
+        "expect_list_max_length": null,
+        "save": {}
+      }
+    ]
+  }
+]

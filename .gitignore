@@ -1,0 +1,10 @@
+.claude/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+workspaces/
+pipeline_checkpoints.sqlite
+*.sqlite
+.pytest_cache/
