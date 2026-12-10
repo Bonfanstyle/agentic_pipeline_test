@@ -6,5 +6,6 @@ venv/
 .env
 workspaces/
 pipeline_checkpoints.sqlite
+pipeline_checkpoints.sqlite*
 *.sqlite
 .pytest_cache/
